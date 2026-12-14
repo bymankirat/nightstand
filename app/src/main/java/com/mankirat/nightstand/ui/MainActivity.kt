@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import android.net.Uri
 import androidx.compose.ui.Modifier
@@ -133,7 +134,8 @@ fun NightstandRoot(vm: MainViewModel, act: MainActivity) {
     val now = rememberNow(s.showSeconds && (screen == Screen.AMBIENT || screen == Screen.DASHBOARD))
     LaunchedEffect(now.hour, now.minute) { vm.onMinute(now) }
     LaunchedEffect(screen, s, battery.charging) { act.applyWindow(screen == Screen.AMBIENT, s, battery.charging) }
-    MaterialTheme(colorScheme = schemeFor(s.theme)) {
+    val typography = remember { interTypography() }
+    MaterialTheme(colorScheme = schemeFor(s.theme), typography = typography) {
         CompositionLocalProvider(LocalLight provides (s.theme == "light")) {
             BackHandler(enabled = screen != Screen.DASHBOARD) { vm.go(Screen.DASHBOARD) }
             Box(Modifier.fillMaxSize()) {
@@ -148,7 +150,12 @@ fun NightstandRoot(vm: MainViewModel, act: MainActivity) {
                         sky = wx?.let { skyOf(it.code) },
                         phase = phaseOf(now.toLocalTime(), wx?.sunrise, wx?.sunset),
                         light = s.theme == "light",
-                        animate = s.animations,
+                        // Moving only while charging by default, so it never drains the battery.
+                        animate = when (s.liveMode) {
+                            "always" -> true
+                            "off" -> false
+                            else -> battery.charging
+                        },
                         wallpaper = wall,
                     )
                 }

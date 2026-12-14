@@ -207,7 +207,18 @@ fun SettingsScreen(vm: MainViewModel, s: Settings) {
             item { SwitchRow("24-hour clock", checked = s.use24h) { v -> vm.updateSettings { it.copy(use24h = v) } } }
             item { SwitchRow("Show seconds", "Uses a little more battery", s.showSeconds) { v -> vm.updateSettings { it.copy(showSeconds = v) } } }
             item { SwitchRow("Red night clock", "Easier on the eyes in the dark", s.nightRed) { v -> vm.updateSettings { it.copy(nightRed = v) } } }
-            item { SwitchRow("Live background", "The sky behind the dashboard moves slowly. Off = still picture, less battery", s.animations) { v -> vm.updateSettings { it.copy(animations = v) } } }
+            item {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    Text("Moving background", fontSize = 17.sp)
+                    Text("The live sky only costs battery while it moves", fontSize = 13.sp, color = muted())
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("charging" to "While charging", "always" to "Always", "off" to "Never").forEach { (id, name) ->
+                            Pill(name, selected = s.liveMode == id) { vm.updateSettings { it.copy(liveMode = id) } }
+                        }
+                    }
+                }
+            }
             item {
                 ClickRow("Wallpaper", if (s.wallpaperUri.isBlank()) "Using the live sky background" else "Using your photo", if (s.wallpaperUri.isBlank()) "Choose" else "Remove") {
                     if (s.wallpaperUri.isBlank()) wallPick.launch(arrayOf("image/*")) else vm.updateSettings { it.copy(wallpaperUri = "") }

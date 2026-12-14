@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -55,7 +56,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.mankirat.nightstand.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +83,31 @@ import java.util.Locale
 enum class Screen { AMBIENT, DASHBOARD, WEATHER, ALARMS, TOOLS, SETTINGS }
 
 val LocalLight = staticCompositionLocalOf { false }
+
+/** Inter: a clean typeface very close to Apple's San Francisco. Bundled, so it works offline. */
+val Inter = FontFamily(
+    Font(R.font.inter_200, FontWeight.ExtraLight),
+    Font(R.font.inter_200, FontWeight.Thin),
+    Font(R.font.inter_300, FontWeight.Light),
+    Font(R.font.inter_400, FontWeight.Normal),
+    Font(R.font.inter_500, FontWeight.Medium),
+    Font(R.font.inter_600, FontWeight.SemiBold),
+    Font(R.font.inter_700, FontWeight.Bold),
+)
+
+fun interTypography(): Typography {
+    val t = Typography()
+    return Typography(
+        displayLarge = t.displayLarge.copy(fontFamily = Inter), displayMedium = t.displayMedium.copy(fontFamily = Inter),
+        displaySmall = t.displaySmall.copy(fontFamily = Inter), headlineLarge = t.headlineLarge.copy(fontFamily = Inter),
+        headlineMedium = t.headlineMedium.copy(fontFamily = Inter), headlineSmall = t.headlineSmall.copy(fontFamily = Inter),
+        titleLarge = t.titleLarge.copy(fontFamily = Inter), titleMedium = t.titleMedium.copy(fontFamily = Inter),
+        titleSmall = t.titleSmall.copy(fontFamily = Inter), bodyLarge = t.bodyLarge.copy(fontFamily = Inter),
+        bodyMedium = t.bodyMedium.copy(fontFamily = Inter), bodySmall = t.bodySmall.copy(fontFamily = Inter),
+        labelLarge = t.labelLarge.copy(fontFamily = Inter), labelMedium = t.labelMedium.copy(fontFamily = Inter),
+        labelSmall = t.labelSmall.copy(fontFamily = Inter),
+    )
+}
 
 val THEMES = listOf("amoled" to "AMOLED black", "midnight" to "Midnight", "dusk" to "Dusk", "light" to "Light")
 

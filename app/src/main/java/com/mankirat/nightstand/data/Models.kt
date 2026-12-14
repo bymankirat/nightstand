@@ -28,6 +28,7 @@ data class Settings(
     val dashBrightness: Float = -1f, // -1 = follow phone brightness
     val keepOnOnlyCharging: Boolean = true,
     val animations: Boolean = true,
+    val liveMode: String = "charging", // moving background: "charging", "always" or "off"
     val autoNight: Boolean = true,
     val bedtimeH: Int = 23,
     val bedtimeM: Int = 0,
@@ -60,6 +61,7 @@ data class Settings(
         o.put("dashBrightness", dashBrightness.toDouble())
         o.put("keepOnOnlyCharging", keepOnOnlyCharging)
         o.put("animations", animations)
+        o.put("liveMode", liveMode)
         o.put("autoNight", autoNight)
         o.put("bedtimeH", bedtimeH)
         o.put("bedtimeM", bedtimeM)
@@ -100,6 +102,7 @@ data class Settings(
                 dashBrightness = o.optDouble("dashBrightness", d.dashBrightness.toDouble()).toFloat(),
                 keepOnOnlyCharging = o.optBoolean("keepOnOnlyCharging", d.keepOnOnlyCharging),
                 animations = o.optBoolean("animations", d.animations),
+                liveMode = o.optString("liveMode", d.liveMode),
                 autoNight = o.optBoolean("autoNight", d.autoNight),
                 bedtimeH = o.optInt("bedtimeH", d.bedtimeH),
                 bedtimeM = o.optInt("bedtimeM", d.bedtimeM),

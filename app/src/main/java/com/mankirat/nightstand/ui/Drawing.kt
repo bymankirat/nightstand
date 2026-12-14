@@ -168,44 +168,47 @@ fun skyColors(sky: Sky?, phase: Phase): List<Color> {
 
 private fun g(hex: Long) = Color(hex)
 
-/** Soft coloured lights that drift behind the sky, chosen by weather and time of day. */
+/** Five coloured lights for each kind of sky. */
 fun auroraColors(sky: Sky?, phase: Phase): List<Color> {
     val wet = sky == Sky.RAIN || sky == Sky.DRIZZLE || sky == Sky.STORM
     val grey = sky == Sky.CLOUDY || sky == Sky.FOG
     return when {
-        sky == Sky.SNOW -> listOf(g(0xFFBFD3EA), g(0xFF8FA9C6), g(0xFFE7EEF6), g(0xFF9DB4D3))
-        phase == Phase.NIGHT && wet -> listOf(g(0xFF2A3B55), g(0xFF1E4A5A), g(0xFF34406B), g(0xFF1B2A44))
-        phase == Phase.NIGHT -> listOf(g(0xFF4B36B0), g(0xFF0E7C8A), g(0xFF7A2FA3), g(0xFF1F3FA8))
-        phase == Phase.SUNRISE -> listOf(g(0xFFFF9A62), g(0xFFF2647A), g(0xFF6A5ACD), g(0xFFFFC37A))
-        phase == Phase.SUNSET -> listOf(g(0xFFFF7A45), g(0xFFB33F8C), g(0xFF3B2F8F), g(0xFFFFA15C))
-        wet -> listOf(g(0xFF3E5673), g(0xFF2B3F57), g(0xFF5D7389), g(0xFF46607E))
-        grey -> listOf(g(0xFF8A97A8), g(0xFF5E6B7D), g(0xFFA9B3BF), g(0xFF71808F))
-        else -> listOf(g(0xFF4FA8FF), g(0xFFFFCF70), g(0xFF6FD6E6), g(0xFF2F7BE0))
+        sky == Sky.SNOW -> listOf(g(0xFFCFE0F5), g(0xFF9DB8D8), g(0xFFF0F5FB), g(0xFFA9C3E3), g(0xFFDDE8F5))
+        phase == Phase.NIGHT && (wet || grey) -> listOf(g(0xFF3D4FA0), g(0xFF2A7A8C), g(0xFF5A3F95), g(0xFF2C4A8A), g(0xFF7A4F9A))
+        phase == Phase.NIGHT -> listOf(g(0xFF5B3FD6), g(0xFF1491A8), g(0xFF8E2FB8), g(0xFF2448C9), g(0xFFC2407E))
+        phase == Phase.SUNRISE -> listOf(g(0xFFFF9A62), g(0xFFFF5E7E), g(0xFF7B61FF), g(0xFFFFC46B), g(0xFFFF7AA8))
+        phase == Phase.SUNSET -> listOf(g(0xFFFF6A3D), g(0xFFC2378F), g(0xFF4B35B5), g(0xFFFF9F45), g(0xFFE0457B))
+        wet -> listOf(g(0xFF4B6A8F), g(0xFF2F4866), g(0xFF6E86A3), g(0xFF3B5778), g(0xFF587393))
+        grey -> listOf(g(0xFF9AA8BA), g(0xFF6C7A8E), g(0xFFC0C8D2), g(0xFF7E8DA0), g(0xFFAEB8C6))
+        else -> listOf(g(0xFF3FA9FF), g(0xFFFFD36E), g(0xFF5FE0D0), g(0xFF2E6BFF), g(0xFFFF9E6B))
     }
 }
 
-// x, y (fraction of screen), radius (fraction of the longer side), speed, phase
-private val BLOBS = listOf(
-    floatArrayOf(0.18f, 0.28f, 0.55f, 0.07f, 0f),
-    floatArrayOf(0.82f, 0.22f, 0.50f, 0.06f, 2f),
-    floatArrayOf(0.58f, 0.88f, 0.60f, 0.05f, 4f),
-    floatArrayOf(0.08f, 0.92f, 0.42f, 0.08f, 1f),
+// x, y, radius, speed x, speed y, phase
+private val LIGHTS = listOf(
+    floatArrayOf(0.15f, 0.25f, 0.62f, 0.13f, 0.11f, 0f),
+    floatArrayOf(0.85f, 0.20f, 0.55f, 0.10f, 0.14f, 1.7f),
+    floatArrayOf(0.60f, 0.90f, 0.65f, 0.09f, 0.12f, 3.1f),
+    floatArrayOf(0.30f, 0.75f, 0.45f, 0.15f, 0.10f, 4.4f),
+    floatArrayOf(0.95f, 0.80f, 0.50f, 0.12f, 0.09f, 5.6f),
 )
 
 /**
- * The live background. It moves slowly (20 frames a second, not 60, to save battery),
- * pauses when the screen is off or the app is hidden, and stands still if "Live background" is off.
+ * The live sky. Big soft lights drift and breathe; at night stars twinkle and a shooting star
+ * crosses now and then; rain, snow or cloud follow the real forecast.
+ * It redraws 25 times a second only while [animate] is true (by default: while charging),
+ * and stops completely when the screen is off. When still, it is drawn once and costs nothing.
  */
 @Composable
 fun LiveSky(sky: Sky?, phase: Phase, light: Boolean, animate: Boolean, wallpaper: ImageBitmap?) {
     val owner = LocalLifecycleOwner.current
-    var time by remember { mutableFloatStateOf(0f) }
+    var time by remember { mutableFloatStateOf(37f) }
     LaunchedEffect(animate, owner) {
         if (!animate) return@LaunchedEffect
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 time = (SystemClock.uptimeMillis() % 3_600_000L) / 1000f
-                delay(50)
+                delay(40)
             }
         }
     }
@@ -214,64 +217,91 @@ fun LiveSky(sky: Sky?, phase: Phase, light: Boolean, animate: Boolean, wallpaper
             Image(wallpaper, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(if (light) Color.White.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.4f)))
         } else {
-            val base = skyColors(sky, phase).map { if (light) lerp(it, Color.White, 0.6f) else lerp(it, Color.Black, 0.35f) }
-            val glow = auroraColors(sky, phase).map { if (light) lerp(it, Color.White, 0.3f) else it }
+            val base = skyColors(sky, phase).map { if (light) lerp(it, Color.White, 0.55f) else lerp(it, Color.Black, 0.12f) }
+            val glow = auroraColors(sky, phase).map { if (light) lerp(it, Color.White, 0.25f) else it }
+            val grey = sky == Sky.CLOUDY || sky == Sky.FOG || sky == Sky.RAIN || sky == Sky.DRIZZLE || sky == Sky.STORM
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(base)))
             Canvas(Modifier.fillMaxSize()) {
-                val t = time // read here, so only drawing repeats, not the whole screen
+                val t = time // read only here, so just this drawing repeats
                 val big = maxOf(size.width, size.height)
-                BLOBS.forEachIndexed { i, b ->
+                LIGHTS.forEachIndexed { i, b ->
                     val c = glow[i % glow.size]
                     val center = Offset(
-                        size.width * (b[0] + 0.16f * sin(t * b[3] + b[4])),
-                        size.height * (b[1] + 0.14f * cos(t * b[3] * 0.8f + b[4])),
+                        size.width * (b[0] + 0.26f * sin(t * b[3] + b[5])),
+                        size.height * (b[1] + 0.22f * cos(t * b[4] + b[5] * 1.3f)),
                     )
-                    val r = big * b[2]
-                    drawCircle(
-                        Brush.radialGradient(listOf(c.copy(alpha = if (light) 0.45f else 0.55f), c.copy(alpha = 0f)), center = center, radius = r),
-                        radius = r, center = center,
-                    )
+                    val r = big * b[2] * (1f + 0.12f * sin(t * 0.21f + b[5]))
+                    val a = if (light) 0.5f else 0.78f
+                    drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), c.copy(alpha = 0f)), center = center, radius = r), radius = r, center = center)
+                }
+                if (grey) {
+                    // soft clouds sliding sideways
+                    for (k in 0 until 4) {
+                        val x = ((k * 0.31f + t * 0.006f * (1 + k % 2)) % 1.4f - 0.2f) * size.width
+                        val y = size.height * (0.12f + k * 0.2f)
+                        val r = big * (0.22f + 0.05f * k)
+                        val cc = Color.White.copy(alpha = if (light) 0.25f else 0.10f)
+                        drawCircle(Brush.radialGradient(listOf(cc, cc.copy(alpha = 0f)), center = Offset(x, y), radius = r), radius = r, center = Offset(x, y))
+                    }
                 }
             }
-            if (!light && phase == Phase.NIGHT && (sky == null || sky == Sky.CLEAR || sky == Sky.PARTLY)) Stars { time }
-            if (sky == Sky.RAIN || sky == Sky.DRIZZLE || sky == Sky.STORM) Rain(if (light) Color(0x33405060) else Color(0x30FFFFFF)) { time }
-            if (sky == Sky.SNOW) Snow(if (light) Color(0x77FFFFFF) else Color(0x60FFFFFF)) { time }
+            val clearNight = !light && phase == Phase.NIGHT && (sky == null || sky == Sky.CLEAR || sky == Sky.PARTLY)
+            if (clearNight) Stars { time }
+            if (sky == Sky.RAIN || sky == Sky.DRIZZLE || sky == Sky.STORM) Rain(if (light) Color(0x44405060) else Color(0x3DFFFFFF)) { time }
+            if (sky == Sky.SNOW) Snow(if (light) Color(0x99FFFFFF) else Color(0x80FFFFFF)) { time }
         }
         if (!light) {
-            // a soft shade on the left, behind the clock, so text always reads well
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Black.copy(alpha = 0.05f), Color.Black.copy(alpha = 0.18f)))))
+            // gentle shade behind the clock so text always reads well
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.0f), Color.Black.copy(alpha = 0.12f)))))
         }
     }
 }
 
 @Composable
 private fun Stars(time: () -> Float) {
-    val pts = remember { List(80) { floatArrayOf(Random.nextFloat(), Random.nextFloat() * 0.75f, Random.nextFloat(), Random.nextFloat() * 6f) } }
+    val pts = remember { List(110) { floatArrayOf(Random.nextFloat(), Random.nextFloat() * 0.8f, Random.nextFloat(), Random.nextFloat() * 6.3f, 0.6f + Random.nextFloat() * 1.6f) } }
     Canvas(Modifier.fillMaxSize()) {
         val t = time()
         pts.forEach { p ->
-            val twinkle = 0.65f + 0.35f * sin(t * 1.3f + p[3])
-            drawCircle(Color.White.copy(alpha = (0.18f + p[2] * 0.6f) * twinkle), radius = 0.8f + p[2] * 1.6f, center = Offset(p[0] * size.width, p[1] * size.height))
+            val twinkle = 0.55f + 0.45f * sin(t * p[4] + p[3])
+            drawCircle(Color.White.copy(alpha = (0.2f + p[2] * 0.7f) * twinkle), radius = 0.8f + p[2] * 1.8f, center = Offset(p[0] * size.width, p[1] * size.height))
+        }
+        // a shooting star roughly every 23 seconds
+        val cycle = 23f
+        val k = (t / cycle).toInt()
+        val prog = (t % cycle) / 1.2f
+        if (prog < 1f) {
+            val x0 = size.width * (0.15f + ((k * 37) % 55) / 100f)
+            val y0 = size.height * (0.06f + ((k * 13) % 20) / 100f)
+            val dx = size.width * 0.32f
+            val dy = size.height * 0.20f
+            val head = Offset(x0 + dx * prog, y0 + dy * prog)
+            val tail = Offset(head.x - dx * 0.22f, head.y - dy * 0.22f)
+            val fade = if (prog < 0.8f) 1f else (1f - prog) * 5f
+            drawLine(
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.9f * fade)), start = tail, end = head),
+                start = tail, end = head, strokeWidth = 2.2f, cap = StrokeCap.Round,
+            )
         }
     }
 }
 
 @Composable
 private fun Rain(color: Color, time: () -> Float) {
-    val drops = remember { List(45) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), 0.7f + Random.nextFloat() * 0.6f) } }
+    val drops = remember { List(70) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), 0.7f + Random.nextFloat() * 0.6f) } }
     Canvas(Modifier.fillMaxSize()) {
         val t = time()
         drops.forEach { d ->
-            val y = ((d[1] + t * 0.8f * d[2]) % 1f) * size.height
+            val y = ((d[1] + t * 0.9f * d[2]) % 1f) * size.height
             val x = d[0] * size.width
-            drawLine(color, Offset(x, y), Offset(x - 4f, y + 26f), strokeWidth = 2f, cap = StrokeCap.Round)
+            drawLine(color, Offset(x, y), Offset(x - 5f, y + 30f * d[2]), strokeWidth = 1.8f, cap = StrokeCap.Round)
         }
     }
 }
 
 @Composable
 private fun Snow(color: Color, time: () -> Float) {
-    val flakes = remember { List(40) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), 0.6f + Random.nextFloat() * 0.8f) } }
+    val flakes = remember { List(55) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), 0.6f + Random.nextFloat() * 0.8f) } }
     Canvas(Modifier.fillMaxSize()) {
         val t = time()
         flakes.forEach { f ->
