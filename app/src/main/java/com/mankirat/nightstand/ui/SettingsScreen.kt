@@ -24,7 +24,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
@@ -188,8 +189,8 @@ fun SettingsScreen(vm: MainViewModel, s: Settings) {
     }
     val pkgUri = Uri.parse("package:" + ctx.packageName)
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-        LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(20.dp)) {
+    Backdrop {
+        LazyColumn(Modifier.widthIn(max = 820.dp).fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(20.dp)) {
             item { TopRow("Settings", onBack = { vm.go(Screen.DASHBOARD) }) }
 
             // ---------------- Look
@@ -206,7 +207,7 @@ fun SettingsScreen(vm: MainViewModel, s: Settings) {
             item { SwitchRow("24-hour clock", checked = s.use24h) { v -> vm.updateSettings { it.copy(use24h = v) } } }
             item { SwitchRow("Show seconds", "Uses a little more battery", s.showSeconds) { v -> vm.updateSettings { it.copy(showSeconds = v) } } }
             item { SwitchRow("Red night clock", "Easier on the eyes in the dark", s.nightRed) { v -> vm.updateSettings { it.copy(nightRed = v) } } }
-            item { SwitchRow("Weather animations", "Gentle rain and snow on the dashboard", s.animations) { v -> vm.updateSettings { it.copy(animations = v) } } }
+            item { SwitchRow("Live background", "The sky behind the dashboard moves slowly. Off = still picture, less battery", s.animations) { v -> vm.updateSettings { it.copy(animations = v) } } }
             item {
                 ClickRow("Wallpaper", if (s.wallpaperUri.isBlank()) "Using the live sky background" else "Using your photo", if (s.wallpaperUri.isBlank()) "Choose" else "Remove") {
                     if (s.wallpaperUri.isBlank()) wallPick.launch(arrayOf("image/*")) else vm.updateSettings { it.copy(wallpaperUri = "") }

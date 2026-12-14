@@ -15,7 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,11 +54,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 @Composable
-private fun ScreenSurface(content: @Composable () -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-        content()
-    }
-}
+private fun ScreenSurface(content: @Composable () -> Unit) = Backdrop { content() }
 
 // ---------------------------------------------------------------- Alarms
 
@@ -65,7 +63,7 @@ fun AlarmsScreen(vm: MainViewModel, s: Settings) {
     val alarms by vm.alarms.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Alarm?>(null) }
     ScreenSurface {
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp)) {
+        Column(Modifier.widthIn(max = 820.dp).fillMaxSize().safeDrawingPadding().padding(20.dp)) {
             TopRow("Alarms", onBack = { vm.go(Screen.DASHBOARD) }) {
                 Pill("Add alarm", selected = true) { editing = Alarm(id = 0, hour = 7, minute = 0) }
             }
@@ -77,7 +75,8 @@ fun AlarmsScreen(vm: MainViewModel, s: Settings) {
                     Surface(
                         onClick = { editing = a },
                         shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = Color.White.copy(alpha = 0.1f),
+                        contentColor = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -212,7 +211,7 @@ private val ZONES = listOf(
     "Pacific/Auckland", "Africa/Johannesburg",
 )
 
-private fun mmss(ms: Long): String {
+fun mmss(ms: Long): String {
     val total = (ms / 1000).coerceAtLeast(0)
     val h = total / 3600
     val m = total % 3600 / 60
@@ -224,7 +223,7 @@ private fun mmss(ms: Long): String {
 @Composable
 fun ToolsScreen(vm: MainViewModel, s: Settings) {
     ScreenSurface {
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.widthIn(max = 820.dp).fillMaxSize().safeDrawingPadding().padding(20.dp).verticalScroll(rememberScrollState())) {
             TopRow("Timer & clocks", onBack = { vm.go(Screen.DASHBOARD) })
 
             // Timer: rings through the alarm system, so it works with the app closed.

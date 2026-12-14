@@ -11,7 +11,10 @@ import android.os.BatteryManager
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -36,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +76,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class Screen { AMBIENT, DASHBOARD, ALARMS, TOOLS, SETTINGS }
+enum class Screen { AMBIENT, DASHBOARD, WEATHER, ALARMS, TOOLS, SETTINGS }
 
 val LocalLight = staticCompositionLocalOf { false }
 
@@ -387,6 +391,18 @@ fun AppPickerDialog(title: String, onPick: (String) -> Unit, onDismiss: () -> Un
             }
         },
     )
+}
+
+/** A dimmed layer over the live sky for the Alarms, Timer, Weather and Settings pages. */
+@Composable
+fun Backdrop(content: @Composable BoxScope.() -> Unit) {
+    val light = LocalLight.current
+    Box(
+        Modifier.fillMaxSize().background(if (light) Color.White.copy(alpha = 0.72f) else Color.Black.copy(alpha = 0.6f)),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) { content() }
+    }
 }
 
 @Composable

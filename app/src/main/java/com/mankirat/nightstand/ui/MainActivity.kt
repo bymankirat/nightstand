@@ -15,6 +15,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,7 +25,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
+import android.net.Uri
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -41,6 +48,8 @@ import com.mankirat.nightstand.media.MediaHub
 import com.mankirat.nightstand.weather.Place
 import com.mankirat.nightstand.weather.Weather
 import com.mankirat.nightstand.weather.WeatherRepo
+import com.mankirat.nightstand.weather.skyOf
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,7 +103,8 @@ class MainActivity : ComponentActivity() {
         }
         val c = WindowCompat.getInsetsController(window, window.decorView)
         c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (ambient) c.hide(WindowInsetsCompat.Type.systemBars()) else c.show(WindowInsetsCompat.Type.systemBars())
+        // Full screen everywhere; swipe from the edge to see the status and navigation bars.
+        c.hide(WindowInsetsCompat.Type.systemBars())
         val lightBars = !ambient && s.theme == "light"
         c.isAppearanceLightStatusBars = lightBars
         c.isAppearanceLightNavigationBars = lightBars
@@ -126,13 +136,31 @@ fun NightstandRoot(vm: MainViewModel, act: MainActivity) {
     MaterialTheme(colorScheme = schemeFor(s.theme)) {
         CompositionLocalProvider(LocalLight provides (s.theme == "light")) {
             BackHandler(enabled = screen != Screen.DASHBOARD) { vm.go(Screen.DASHBOARD) }
-            Crossfade(targetState = screen, animationSpec = tween(450), label = "screen") { sc ->
-                when (sc) {
-                    Screen.AMBIENT -> AmbientScreen(vm, s, now, battery) { vm.go(Screen.DASHBOARD) }
-                    Screen.DASHBOARD -> DashboardScreen(vm, s, now, battery, act)
-                    Screen.ALARMS -> AlarmsScreen(vm, s)
-                    Screen.TOOLS -> ToolsScreen(vm, s)
-                    Screen.SETTINGS -> SettingsScreen(vm, s)
+            Box(Modifier.fillMaxSize()) {
+                if (screen != Screen.AMBIENT) {
+                    val ctx = LocalContext.current
+                    val w by vm.weather.collectAsStateWithLifecycle()
+                    val wall by produceState<ImageBitmap?>(null, s.wallpaperUri) {
+                        value = if (s.wallpaperUri.isBlank()) null else withContext(Dispatchers.IO) { loadBitmap(ctx, Uri.parse(s.wallpaperUri)) }
+                    }
+                    val wx = w
+                    LiveSky(
+                        sky = wx?.let { skyOf(it.code) },
+                        phase = phaseOf(now.toLocalTime(), wx?.sunrise, wx?.sunset),
+                        light = s.theme == "light",
+                        animate = s.animations,
+                        wallpaper = wall,
+                    )
+                }
+                Crossfade(targetState = screen, animationSpec = tween(450), label = "screen") { sc ->
+                    when (sc) {
+                        Screen.AMBIENT -> AmbientScreen(vm, s, now, battery) { vm.go(Screen.DASHBOARD) }
+                        Screen.DASHBOARD -> DashboardScreen(vm, s, now, battery, act)
+                        Screen.WEATHER -> WeatherScreen(vm)
+                        Screen.ALARMS -> AlarmsScreen(vm, s)
+                        Screen.TOOLS -> ToolsScreen(vm, s)
+                        Screen.SETTINGS -> SettingsScreen(vm, s)
+                    }
                 }
             }
         }
