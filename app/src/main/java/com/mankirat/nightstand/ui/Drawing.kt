@@ -200,7 +200,7 @@ private val LIGHTS = listOf(
  * and stops completely when the screen is off. When still, it is drawn once and costs nothing.
  */
 @Composable
-fun LiveSky(sky: Sky?, phase: Phase, light: Boolean, animate: Boolean, wallpaper: ImageBitmap?) {
+fun LiveSky(sky: Sky?, phase: Phase, light: Boolean, animate: Boolean, wallpaper: ImageBitmap?, shade: Boolean = true) {
     val owner = LocalLifecycleOwner.current
     var time by remember { mutableFloatStateOf(37f) }
     LaunchedEffect(animate, owner) {
@@ -250,7 +250,7 @@ fun LiveSky(sky: Sky?, phase: Phase, light: Boolean, animate: Boolean, wallpaper
             if (sky == Sky.RAIN || sky == Sky.DRIZZLE || sky == Sky.STORM) Rain(if (light) Color(0x44405060) else Color(0x3DFFFFFF)) { time }
             if (sky == Sky.SNOW) Snow(if (light) Color(0x99FFFFFF) else Color(0x80FFFFFF)) { time }
         }
-        if (!light) {
+        if (!light && shade) {
             // gentle shade behind the clock so text always reads well
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.0f), Color.Black.copy(alpha = 0.12f)))))
         }

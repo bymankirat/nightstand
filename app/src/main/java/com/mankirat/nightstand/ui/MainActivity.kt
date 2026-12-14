@@ -139,7 +139,8 @@ fun NightstandRoot(vm: MainViewModel, act: MainActivity) {
         CompositionLocalProvider(LocalLight provides (s.theme == "light")) {
             BackHandler(enabled = screen != Screen.DASHBOARD) { vm.go(Screen.DASHBOARD) }
             Box(Modifier.fillMaxSize()) {
-                if (screen != Screen.AMBIENT) {
+                // StandBy draws its own black screen and live sky; the other pages sit on this one.
+                if (screen != Screen.AMBIENT && screen != Screen.DASHBOARD) {
                     val ctx = LocalContext.current
                     val w by vm.weather.collectAsStateWithLifecycle()
                     val wall by produceState<ImageBitmap?>(null, s.wallpaperUri) {
