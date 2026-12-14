@@ -30,7 +30,19 @@ data class MediaState(
     val art: Bitmap? = null,
     val playing: Boolean = false,
     val pkg: String? = null,
-)
+    val duration: Long = 0L,
+    val position: Long = 0L,
+    val positionAt: Long = 0L,
+    val speed: Float = 1f,
+    val connected: Boolean = false,
+) {
+    /** Where the song is right now, in milliseconds. */
+    fun positionNow(): Long {
+        if (!playing || positionAt == 0L) return position
+        val p = position + ((android.os.SystemClock.elapsedRealtime() - positionAt) * speed).toLong()
+        return if (duration > 0) p.coerceIn(0L, duration) else p
+    }
+}
 
 /**
  * Shows and controls whatever your music app is playing.
@@ -156,6 +168,11 @@ class MediaHub(private val ctx: Context) {
                 ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
             playing = c?.playbackState?.state == PlaybackState.STATE_PLAYING,
             pkg = c?.packageName,
+            duration = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
+            position = c?.playbackState?.position ?: 0L,
+            positionAt = c?.playbackState?.lastPositionUpdateTime ?: 0L,
+            speed = c?.playbackState?.playbackSpeed ?: 1f,
+            connected = c != null,
         )
     }
 
@@ -169,6 +186,11 @@ class MediaHub(private val ctx: Context) {
             c.transportControls.play()
         }
         main.postDelayed({ publish() }, 400)
+    }
+
+    fun seekTo(ms: Long) {
+        ctrl?.transportControls?.seekTo(ms)
+        main.postDelayed({ publish() }, 300)
     }
 
     fun next() {

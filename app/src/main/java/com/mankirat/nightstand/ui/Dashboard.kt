@@ -80,6 +80,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WbSunny
@@ -116,6 +117,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -141,6 +144,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mankirat.nightstand.data.ACCENTS
+import com.mankirat.nightstand.data.WALLPAPERS
 import com.mankirat.nightstand.data.CalEvent
 import com.mankirat.nightstand.data.Settings
 import com.mankirat.nightstand.media.MediaListener
@@ -237,12 +241,12 @@ fun DashboardScreen(vm: MainViewModel, s: Settings, now: LocalDateTime, battery:
                 val on = live && pager.currentPage == page
                 Box(Modifier.fillMaxSize().pointerInput(face) { detectTapGestures(onLongPress = { customize = face }) }) {
                     when (face) {
-                        "modular" -> ModularFace(vm, s, now, battery, accent, goTo)
+                        "modular" -> ModularFace(vm, s, now, battery, accent, on, goTo)
                         "flow" -> FlowFace(s, now, accent, on)
                         "analog" -> AnalogFace(vm, s, now, battery, accent, on)
-                        "digital" -> DigitalFace(vm, s, now, accent)
+                        "digital" -> DigitalFace(vm, s, now, accent, on)
                         "weather" -> WeatherFace(vm, s, now, on)
-                        "calendar" -> CalendarFace(vm, s, now, accent)
+                        "calendar" -> CalendarFace(vm, s, now, accent, on)
                         "music" -> MusicFace(vm, s, on)
                         "home" -> HomeFace(vm, s, now, act, on)
                         "photos" -> PhotosFace(vm, s, now, on)
@@ -374,6 +378,7 @@ private fun TimeText(s: Settings, now: LocalDateTime, size: TextUnit, weight: Fo
         Text(
             clockText(t, s.use24h), fontSize = size, lineHeight = size * 1.02f, fontWeight = weight,
             letterSpacing = (-0.035f * size.value).sp, color = color, maxLines = 1, softWrap = false,
+            style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 2f), 18f)),
         )
         if (!s.use24h) {
             Text(ampm(t), fontSize = size * 0.2f, fontWeight = FontWeight.SemiBold, color = color.copy(alpha = 0.7f), modifier = Modifier.padding(start = 6.dp, bottom = (size.value * 0.12f).dp))
@@ -381,11 +386,26 @@ private fun TimeText(s: Settings, now: LocalDateTime, size: TextUnit, weight: Fo
     }
 }
 
+/** The chosen wallpaper (landscape, aurora, photos or black), with a light shade for legible text. */
+@Composable
+private fun FaceBackground(vm: MainViewModel, s: Settings, now: LocalDateTime, live: Boolean, shade: Float = 0.15f) {
+    val w by vm.weather.collectAsStateWithLifecycle()
+    val wx = w
+    Wallpaper(s.wallpaperStyle, wx?.let { skyOf(it.code) }, now.toLocalTime(), wx?.sunrise, wx?.sunset, live, s.photos)
+    if (shade > 0f && s.wallpaperStyle != "black") {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = shade + 0.15f), Color.Black.copy(alpha = shade * 0.5f), Color.Black.copy(alpha = shade + 0.1f)))))
+    }
+}
+
+/** Frosted glass for widgets that sit on a wallpaper. */
+private val GLASS = Color(0xFF16161A).copy(alpha = 0.55f)
+
 // ================================================================== 1. Modular
 
 @Composable
-private fun ModularFace(vm: MainViewModel, s: Settings, now: LocalDateTime, battery: Battery, accent: Color, goTo: (String) -> Unit) {
+private fun ModularFace(vm: MainViewModel, s: Settings, now: LocalDateTime, battery: Battery, accent: Color, live: Boolean, goTo: (String) -> Unit) {
     val next by vm.nextAlarm.collectAsStateWithLifecycle()
+    FaceBackground(vm, s, now, live)
     FacePadding {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val gap = 14.dp
@@ -430,7 +450,7 @@ private fun WeatherSquare(vm: MainViewModel, modifier: Modifier, onClick: () -> 
     val w by vm.weather.collectAsStateWithLifecycle()
     val wx = w
     val bg: @Composable BoxScope.() -> Unit = {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(wx?.let { weatherTint(it) } ?: listOf(Color(0xFF2D7FE0), Color(0xFF64B1F2)))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient((wx?.let { weatherTint(it) } ?: listOf(Color(0xFF2D7FE0), Color(0xFF64B1F2))).map { it.copy(alpha = 0.88f) })))
     }
     Card(modifier, background = bg, onClick = onClick) {
         if (wx == null) {
@@ -463,12 +483,13 @@ private fun MusicSquare(vm: MainViewModel, s: Settings, modifier: Modifier, onCl
     val appPkg = m.pkg ?: s.musicPackage.ifBlank { null }
     val appName = remember(appPkg) { appPkg?.let { ctx.appLabel(it) } }
     val appIcon = remember(appPkg) { appPkg?.let { ctx.appIcon(it) } }
+    val iconCols = remember(appIcon) { artColors(appIcon?.asAndroidBitmap()) }
     val bg: @Composable BoxScope.() -> Unit = {
         if (img != null) {
             Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))))
         } else {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFFF375F), Color(0xFFBF5AF2)))))
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(iconCols.take(2))))
         }
     }
     Card(modifier, background = bg, onClick = onClick) {
@@ -489,7 +510,7 @@ private fun MusicSquare(vm: MainViewModel, s: Settings, modifier: Modifier, onCl
 private fun CalendarSquare(vm: MainViewModel, s: Settings, accent: Color, modifier: Modifier, onClick: () -> Unit) {
     val events by vm.events.collectAsStateWithLifecycle()
     val today = LocalDate.now()
-    Card(modifier, onClick = onClick) {
+    Card(modifier, color = GLASS, onClick = onClick) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(today.dayOfWeek.getDisplayName(JTextStyle.FULL, Locale.getDefault()).uppercase(), color = RED, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -516,7 +537,7 @@ private fun CalendarSquare(vm: MainViewModel, s: Settings, accent: Color, modifi
 private fun AlarmSquare(vm: MainViewModel, s: Settings, modifier: Modifier) {
     val next by vm.nextAlarm.collectAsStateWithLifecycle()
     val n = next
-    Card(modifier, onClick = { vm.go(Screen.ALARMS) }) {
+    Card(modifier, color = GLASS, onClick = { vm.go(Screen.ALARMS) }) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Box(Modifier.size(34.dp).clip(CircleShape).background(if (n != null) ORANGE else CARD_HI), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Alarm, null, Modifier.size(20.dp))
@@ -614,7 +635,7 @@ private fun AnalogDial(now: LocalDateTime, live: Boolean, accent: Color, label: 
     Canvas(modifier) {
         val r = size.minDimension / 2f
         val c = center
-        drawCircle(Color(0xFF141416), r)
+        drawCircle(Color(0xFF141416).copy(alpha = 0.82f), r)
         for (i in 0 until 60) {
             val a = (i * 6f - 90f) * PI.toFloat() / 180f
             val major = i % 5 == 0
@@ -653,6 +674,7 @@ private fun AnalogDial(now: LocalDateTime, live: Boolean, accent: Color, label: 
 private fun AnalogFace(vm: MainViewModel, s: Settings, now: LocalDateTime, battery: Battery, accent: Color, live: Boolean) {
     val w by vm.weather.collectAsStateWithLifecycle()
     val next by vm.nextAlarm.collectAsStateWithLifecycle()
+    FaceBackground(vm, s, now, live, shade = 0.3f)
     FacePadding {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             AnalogDial(now, live, accent, w?.place ?: "", Modifier.fillMaxHeight().aspectRatio(1f))
@@ -678,9 +700,10 @@ private fun Complication(accent: Color, label: String, value: String) {
 // ================================================================== 4. Digital
 
 @Composable
-private fun DigitalFace(vm: MainViewModel, s: Settings, now: LocalDateTime, accent: Color) {
+private fun DigitalFace(vm: MainViewModel, s: Settings, now: LocalDateTime, accent: Color, live: Boolean) {
     val w by vm.weather.collectAsStateWithLifecycle()
     val next by vm.nextAlarm.collectAsStateWithLifecycle()
+    FaceBackground(vm, s, now, live, shade = 0.2f)
     FacePadding {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val big = (minOf(maxWidth.value * (if (s.use24h) 0.33f else 0.28f), maxHeight.value * 0.72f) / LocalDensity.current.fontScale).sp
@@ -785,7 +808,7 @@ private fun WeatherFace(vm: MainViewModel, s: Settings, now: LocalDateTime, live
 // ================================================================== 6. Calendar
 
 @Composable
-private fun CalendarFace(vm: MainViewModel, s: Settings, now: LocalDateTime, accent: Color) {
+private fun CalendarFace(vm: MainViewModel, s: Settings, now: LocalDateTime, accent: Color, live: Boolean) {
     val ctx = LocalContext.current
     val events by vm.events.collectAsStateWithLifecycle()
     var granted by remember {
@@ -796,6 +819,7 @@ private fun CalendarFace(vm: MainViewModel, s: Settings, now: LocalDateTime, acc
         if (ok) vm.refreshEvents()
     }
     val today = now.toLocalDate()
+    FaceBackground(vm, s, now, live, shade = 0.45f)
     FacePadding {
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -834,7 +858,7 @@ private fun CalendarFace(vm: MainViewModel, s: Settings, now: LocalDateTime, acc
                     }
                 }
             }
-            Card(Modifier.weight(1f).fillMaxHeight(), onClick = { if (!granted) ask.launch(Manifest.permission.READ_CALENDAR) else ctx.openCalendar() }) {
+            Card(Modifier.weight(1f).fillMaxHeight(), color = GLASS, onClick = { if (!granted) ask.launch(Manifest.permission.READ_CALENDAR) else ctx.openCalendar() }) {
                 Column(Modifier.fillMaxSize()) {
                     Text(today.dayOfWeek.getDisplayName(JTextStyle.FULL, Locale.getDefault()).uppercase(), color = RED, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(today.dayOfMonth.toString(), fontSize = 54.sp, lineHeight = 56.sp, fontWeight = FontWeight.Light)
@@ -884,7 +908,40 @@ private fun Context.openCalendar() {
 
 // ================================================================== 7. Now Playing
 
-/** Big album art that gently breathes while a song plays, the cover blurred behind everything. */
+private fun songTime(ms: Long): String {
+    val t = (ms / 1000).coerceAtLeast(0)
+    return "${t / 60}:${(t % 60).toString().padStart(2, '0')}"
+}
+
+private fun Context.openMediaOutput(pkg: String?) {
+    try {
+        startActivity(
+            Intent("com.android.settings.panel.action.MEDIA_OUTPUT")
+                .putExtra("com.android.settings.panel.extra.PACKAGE_NAME", pkg ?: packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    } catch (e: Exception) {
+        openAction(Sys.ACTION_BLUETOOTH_SETTINGS)
+    }
+}
+
+/** A plain white button glyph, like Apple Music's controls, that dips when pressed. */
+@Composable
+private fun GlyphBtn(icon: ImageVector, size: Dp, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val scale = pressScale(src)
+    Box(
+        Modifier.size(size * 1.35f).graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }.clip(CircleShape).clickable(interactionSource = src, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, Modifier.size(size), tint = Color.White)
+    }
+}
+
+/** Apple Music-style Now Playing: artwork, flowing colours from the cover, progress and controls. */
 @Composable
 private fun MusicFace(vm: MainViewModel, s: Settings, live: Boolean) {
     val ctx = LocalContext.current
@@ -896,68 +953,102 @@ private fun MusicFace(vm: MainViewModel, s: Settings, live: Boolean) {
     val appIcon = remember(appPkg) { appPkg?.let { ctx.appIcon(it) } }
     val art = m.art
     val img = remember(art) { art?.asImageBitmap() }
-    val time = rememberMotion(live && m.playing)
+    val cols = remember(art, appIcon) { artColors(art ?: appIcon?.asAndroidBitmap()) }
+    val tick = rememberTicker(if (m.playing && m.duration > 0) 500L else 0L)
+    val artScale by animateFloatAsState(if (m.playing || !m.connected) 1f else 0.84f, spring(dampingRatio = 0.7f, stiffness = 250f), label = "art")
+    val openApp = { if (appPkg == null || !ctx.launchApp(appPkg)) picking = true }
+
     Box(Modifier.fillMaxSize()) {
-        if (img != null) {
-            Image(
-                img, null,
-                Modifier.fillMaxSize().graphicsLayer {
-                    val t = time()
-                    scaleX = 1.25f + 0.08f * sin(t * 0.12f)
-                    scaleY = scaleX
-                }.then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(60.dp) else Modifier),
-                contentScale = ContentScale.Crop,
-                alpha = if (Build.VERSION.SDK_INT >= 31) 0.9f else 0.25f,
-            )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
-        } else {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2A0E2E), Color(0xFF0E1230), Color(0xFF000000)))))
-        }
+        ArtFlow(cols, animate = live && m.playing)
         FacePadding {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.fillMaxHeight(0.92f).aspectRatio(1f)
+                    Modifier.fillMaxHeight(0.9f).aspectRatio(1f)
                         .graphicsLayer {
-                            val t = time()
-                            val k = if (m.playing) 1f + 0.015f * sin(t * 0.8f) else 0.94f
-                            scaleX = k
-                            scaleY = k
+                            scaleX = artScale
+                            scaleY = artScale
                         }
-                        .shadow(30.dp, RoundedCornerShape(24.dp))
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(CARD_HI)
-                        .clickable { if (appPkg == null || !ctx.launchApp(appPkg)) picking = true },
+                        .shadow(36.dp, RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Brush.linearGradient(cols))
+                        .clickable { openApp() },
                     contentAlignment = Alignment.Center,
                 ) {
                     when {
                         img != null -> Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        appIcon != null -> Image(appIcon, null, Modifier.fillMaxSize(0.45f))
-                        else -> Icon(Icons.Rounded.MusicNote, null, Modifier.size(72.dp), tint = Color(0xFFFF375F))
+                        appIcon != null -> Image(appIcon, null, Modifier.fillMaxSize(0.42f))
+                        else -> Icon(Icons.Rounded.MusicNote, null, Modifier.size(72.dp), tint = Color.White)
                     }
                 }
-                Spacer(Modifier.width(32.dp))
+                Spacer(Modifier.width(36.dp))
                 Column(Modifier.weight(1f)) {
+                    if (!m.connected) {
+                        Surface(onClick = { explain = true }, shape = RoundedCornerShape(18.dp), color = Color.Black.copy(alpha = 0.3f), contentColor = Color.White) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("See the song, cover and progress", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("One-time Android permission", fontSize = 13.sp, color = Color.White.copy(alpha = 0.65f))
+                                }
+                                Surface(shape = RoundedCornerShape(50), color = Color.White, contentColor = Color.Black) {
+                                    Text("Connect", fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                    }
                     Text(
-                        m.title ?: if (m.access) "Not playing" else (appName ?: "Music"),
-                        fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        m.title ?: appName ?: "Not playing",
+                        fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
+                        maxLines = if (m.connected) 2 else 1, overflow = TextOverflow.Ellipsis,
                     )
-                    Text(m.artist ?: appName ?: "", fontSize = 20.sp, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!m.access) {
-                        Surface(
-                            onClick = { explain = true }, shape = RoundedCornerShape(50), color = BLUE, contentColor = Color.White,
-                            modifier = Modifier.padding(top = 10.dp),
+                    Text(
+                        m.artist ?: if (m.connected) (appName ?: "") else "Press play to start",
+                        fontSize = 20.sp, color = Color.White.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (m.duration > 0) {
+                        Spacer(Modifier.height(16.dp))
+                        val pos = if (tick >= 0) m.positionNow() else m.position
+                        val frac = (pos.toFloat() / m.duration).coerceIn(0f, 1f)
+                        BoxWithConstraints(
+                            Modifier.fillMaxWidth().height(22.dp).pointerInput(m.duration) {
+                                detectTapGestures { o -> vm.media.seekTo((o.x / size.width * m.duration).toLong()) }
+                            },
+                            contentAlignment = Alignment.CenterStart,
                         ) {
-                            Text("Show song name", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp))
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)))
+                            Box(Modifier.width(maxWidth * frac).height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)))
+                        }
+                        Row(Modifier.fillMaxWidth()) {
+                            Text(songTime(pos), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.6f))
+                            Spacer(Modifier.weight(1f))
+                            Text("-" + songTime(m.duration - pos), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.6f))
+                        }
+                    } else {
+                        Spacer(Modifier.height(16.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth().widthIn(max = 420.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        GlyphBtn(Icons.Rounded.SkipPrevious, 46.dp) { vm.media.prev() }
+                        GlyphBtn(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 64.dp) { vm.media.playPause() }
+                        GlyphBtn(Icons.Rounded.SkipNext, 46.dp) { vm.media.next() }
+                    }
+                    VolumeRow()
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(onClick = { ctx.openMediaOutput(appPkg) }, shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.16f), contentColor = Color.White) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Speaker, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Output", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Surface(onClick = openApp, shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.16f), contentColor = Color.White) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (appIcon != null) Image(appIcon, null, Modifier.size(18.dp)) else Icon(Icons.Rounded.MusicNote, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(appName?.let { "Open $it" } ?: "Choose app", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
-                    Spacer(Modifier.height(22.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RoundBtn(60.dp, Icons.Rounded.SkipPrevious) { vm.media.prev() }
-                        RoundBtn(80.dp, if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, filled = true) { vm.media.playPause() }
-                        RoundBtn(60.dp, Icons.Rounded.SkipNext) { vm.media.next() }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    VolumeRow()
                 }
             }
         }
@@ -982,7 +1073,7 @@ private fun VolumeRow() {
     val am = remember { ctx.getSystemService(AudioManager::class.java) }
     val max = remember { am?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15 }
     var vol by remember { mutableFloatStateOf((am?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0).toFloat() / max) }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.widthIn(max = 380.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.widthIn(max = 420.dp)) {
         Icon(Icons.Rounded.VolumeUp, null, Modifier.size(20.dp), tint = Color.White.copy(alpha = 0.7f))
         Spacer(Modifier.width(8.dp))
         Slider(
@@ -1087,8 +1178,7 @@ private fun HomeFace(vm: MainViewModel, s: Settings, now: LocalDateTime, act: Ma
         HomeTile(Icons.Rounded.Settings, "Settings", "Nightstand", GREY, false) { vm.go(Screen.SETTINGS) },
     )
     Box(Modifier.fillMaxSize()) {
-        LiveSky(w?.let { skyOf(it.code) }, phaseOf(now.toLocalTime(), w?.sunrise, w?.sunset), light = false, animate = live, wallpaper = null, shade = false)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+        FaceBackground(vm, s, now, live, shade = 0.3f)
         FacePadding {
             Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -1116,7 +1206,7 @@ private fun HomeFace(vm: MainViewModel, s: Settings, now: LocalDateTime, act: Ma
 
 @Composable
 private fun HomeTileView(t: HomeTile, modifier: Modifier) {
-    Card(modifier, color = if (t.on) Color.White.copy(alpha = 0.95f) else Color(0xFF2C2C2E).copy(alpha = 0.72f), radius = 24.dp, padding = 13.dp, onClick = t.action) {
+    Card(modifier, color = if (t.on) Color.White.copy(alpha = 0.95f) else GLASS, radius = 24.dp, padding = 13.dp, onClick = t.action) {
         val ink = if (t.on) Color(0xFF111216) else Color.White
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             if (t.img != null) {
@@ -1276,6 +1366,14 @@ private fun CustomizeDialog(vm: MainViewModel, s: Settings, face: String, onDism
                         ) {
                             if (s.accent == a) Box(Modifier.size(14.dp).clip(CircleShape).background(if (Color(a).luminance() > 0.6f) Color.Black else Color.White))
                         }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Text("Background", color = muted())
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WALLPAPERS.forEach { (id, name) ->
+                        Pill(name.substringBefore(" ("), selected = s.wallpaperStyle == id) { vm.updateSettings { it.copy(wallpaperStyle = id) } }
                     }
                 }
                 Spacer(Modifier.height(18.dp))

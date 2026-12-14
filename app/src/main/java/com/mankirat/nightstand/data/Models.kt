@@ -31,6 +31,13 @@ val FACE_NAMES = linkedMapOf(
 )
 val DEFAULT_FACES = listOf("modular", "flow", "analog", "digital", "weather", "calendar", "music", "home")
 
+val WALLPAPERS = linkedMapOf(
+    "landscape" to "Landscape (follows the sun)",
+    "aurora" to "Aurora lights",
+    "photos" to "My photos",
+    "black" to "Black (saves the most battery)",
+)
+
 val ACCENTS = listOf(
     0xFFFF9F0AL, 0xFFFF453AL, 0xFFFF375FL, 0xFFBF5AF2L, 0xFF5E5CE6L,
     0xFF0A84FFL, 0xFF64D2FFL, 0xFF30D158L, 0xFFFFD60AL, 0xFFFFFFFFL,
@@ -73,6 +80,7 @@ data class Settings(
     val accent: Long = 0xFFFF9F0AL,
     val faces: List<String> = DEFAULT_FACES,
     val photos: List<String> = emptyList(),
+    val wallpaperStyle: String = "landscape", // landscape, aurora, photos, black
 ) {
     fun toJson(): String {
         val o = JSONObject()
@@ -111,6 +119,7 @@ data class Settings(
         o.put("accent", accent)
         o.put("faces", JSONArray(faces))
         o.put("photos", JSONArray(photos))
+        o.put("wallpaperStyle", wallpaperStyle)
         o.put("face", face)
         return o.toString()
     }
@@ -158,6 +167,7 @@ data class Settings(
                 accent = o.optLong("accent", d.accent),
                 faces = o.optJSONArray("faces")?.strings()?.filter { it in FACE_NAMES } ?: d.faces,
                 photos = o.optJSONArray("photos")?.strings() ?: d.photos,
+                wallpaperStyle = o.optString("wallpaperStyle", d.wallpaperStyle),
                 face = o.optInt("face", 0),
             )
         }

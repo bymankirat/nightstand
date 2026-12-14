@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.mankirat.nightstand.data.ACCENTS
 import com.mankirat.nightstand.data.FACE_NAMES
+import com.mankirat.nightstand.data.WALLPAPERS
 import kotlin.math.roundToInt
 
 private data class Perms(
@@ -370,6 +371,15 @@ fun SettingsScreen(vm: MainViewModel, s: Settings) {
                                 if (s.accent == a) Box(Modifier.size(12.dp).clip(CircleShape).background(if (Color(a).luminance() > 0.6f) Color.Black else Color.White))
                             }
                         }
+                    }
+                }
+            }
+            item {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    Text("Background behind the faces", fontSize = 17.sp)
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WALLPAPERS.forEach { (id, name) -> Pill(name, selected = s.wallpaperStyle == id) { vm.updateSettings { it.copy(wallpaperStyle = id) } } }
                     }
                 }
             }
