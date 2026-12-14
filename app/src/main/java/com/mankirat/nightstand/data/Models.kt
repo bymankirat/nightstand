@@ -70,6 +70,9 @@ data class Settings(
     val returnNotification: Boolean = true,
     val timerEndAt: Long = 0L,
     val face: Int = 0,
+    val accent: Long = 0xFFFF9F0AL,
+    val faces: List<String> = DEFAULT_FACES,
+    val photos: List<String> = emptyList(),
 ) {
     fun toJson(): String {
         val o = JSONObject()
