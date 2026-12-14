@@ -63,7 +63,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mankirat.nightstand.data.Settings
 import com.mankirat.nightstand.data.Site
-import com.mankirat.nightstand.data.WIDGET_NAMES
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import com.mankirat.nightstand.data.ACCENTS
+import com.mankirat.nightstand.data.FACE_NAMES
 import kotlin.math.roundToInt
 
 private data class Perms(
@@ -188,6 +196,17 @@ fun SettingsScreen(vm: MainViewModel, s: Settings) {
         }
     }
     val pkgUri = Uri.parse("package:" + ctx.packageName)
+    val photoPick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            uris.forEach { runCatching { ctx.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+            vm.updateSettings { st ->
+                st.copy(
+                    photos = uris.map { it.toString() }.take(60),
+                    faces = if ("photos" in st.faces) st.faces else FACE_NAMES.keys.filter { it in st.faces || it == "photos" },
+                )
+            }
+        }
+    }
 
     Backdrop {
         LazyColumn(Modifier.widthIn(max = 820.dp).fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(20.dp)) {
@@ -336,14 +355,43 @@ fun SettingsScreen(vm: MainViewModel, s: Settings) {
             }
             item { ClickRow("Add an app shortcut", value = "Add") { picker = "fav" } }
 
-            // ---------------- Dashboard
-            item { SectionTitle("Dashboard cards") }
-            WIDGET_NAMES.forEach { (key, label) ->
-                item {
-                    SwitchRow(label, checked = key in s.widgets) { on ->
-                        vm.updateSettings { it.copy(widgets = if (on) it.widgets + key else it.widgets - key) }
+            // ---------------- Faces
+            item { SectionTitle("Faces (swipe left and right on the main screen)") }
+            item {
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    Text("Colour", fontSize = 17.sp)
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ACCENTS.forEach { a ->
+                            Box(
+                                Modifier.size(38.dp).clip(CircleShape).background(Color(a)).clickable { vm.updateSettings { it.copy(accent = a) } },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (s.accent == a) Box(Modifier.size(12.dp).clip(CircleShape).background(if (Color(a).luminance() > 0.6f) Color.Black else Color.White))
+                            }
+                        }
                     }
                 }
+            }
+            FACE_NAMES.forEach { (key, label) ->
+                item {
+                    SwitchRow(label, checked = key in s.faces) { on ->
+                        vm.updateSettings { st ->
+                            val next = if (on) FACE_NAMES.keys.filter { it in st.faces || it == key } else st.faces - key
+                            st.copy(faces = next.ifEmpty { listOf("modular") })
+                        }
+                    }
+                }
+            }
+            item {
+                ClickRow(
+                    "Photos for the picture frame",
+                    if (s.photos.isEmpty()) "None chosen yet" else "${s.photos.size} chosen, changes every 30 seconds",
+                    if (s.photos.isEmpty()) "Choose" else "Change",
+                ) { photoPick.launch(arrayOf("image/*")) }
+            }
+            if (s.photos.isNotEmpty()) {
+                item { ClickRow("Remove all photos", value = "Remove") { vm.updateSettings { it.copy(photos = emptyList()) } } }
             }
 
             // ---------------- Permissions

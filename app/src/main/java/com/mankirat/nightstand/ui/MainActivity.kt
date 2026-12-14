@@ -197,6 +197,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var visible = false
 
+    /** Which HomeView face was showing, so coming back from Settings returns to it. */
+    var facePage = 0
+
     init {
         viewModelScope.launch {
             val s = store.settingsNow()

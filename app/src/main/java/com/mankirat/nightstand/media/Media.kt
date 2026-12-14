@@ -2,6 +2,8 @@ package com.mankirat.nightstand.media
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.media.browse.MediaBrowser
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
@@ -30,16 +32,29 @@ data class MediaState(
     val pkg: String? = null,
 )
 
-/** Shows and controls whatever your music app is playing, through Android's media sessions. */
+/**
+ * Shows and controls whatever your music app is playing.
+ * Two ways in: (1) with "song info" access, every playing app is visible; (2) without it,
+ * Nightstand connects straight to your chosen music app's player (MediaBrowser), which most
+ * music apps allow with no permission at all.
+ */
 class MediaHub(private val ctx: Context) {
     val state = MutableStateFlow(MediaState())
     var preferred: String = ""
+        set(value) {
+            val changed = field != value
+            field = value
+            if (changed && started) refresh()
+        }
 
     private val msm = ctx.getSystemService(MediaSessionManager::class.java)!!
     private val comp = ComponentName(ctx, MediaListener::class.java)
     private val main = Handler(Looper.getMainLooper())
     private var ctrl: MediaController? = null
     private var listening = false
+    private var started = false
+    private var browser: MediaBrowser? = null
+    private var browserPkg: String? = null
 
     private val cb = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(s: PlaybackState?) = publish()
@@ -51,11 +66,8 @@ class MediaHub(private val ctx: Context) {
     fun hasAccess(): Boolean = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
 
     fun start() {
-        if (!hasAccess()) {
-            state.value = MediaState(access = false)
-            return
-        }
-        if (!listening) {
+        started = true
+        if (hasAccess() && !listening) {
             try {
                 msm.addOnActiveSessionsChangedListener(sessions, comp, main)
                 listening = true
@@ -66,34 +78,75 @@ class MediaHub(private val ctx: Context) {
     }
 
     fun stop() {
+        started = false
         if (listening) {
             try { msm.removeOnActiveSessionsChangedListener(sessions) } catch (e: Exception) { }
             listening = false
         }
+        setCtrl(null)
+        browser?.let { try { it.disconnect() } catch (e: Exception) { } }
+        browser = null
+        browserPkg = null
+    }
+
+    private fun setCtrl(c: MediaController?) {
+        if (c?.sessionToken == ctrl?.sessionToken) return
         ctrl?.unregisterCallback(cb)
-        ctrl = null
+        ctrl = c
+        c?.registerCallback(cb, main)
+        publish()
     }
 
     fun refresh() {
-        val list: List<MediaController> = try { msm.getActiveSessions(comp) } catch (e: SecurityException) { emptyList() }
+        val list: List<MediaController> = if (hasAccess()) {
+            try { msm.getActiveSessions(comp) } catch (e: SecurityException) { emptyList() }
+        } else emptyList()
         fun playing(c: MediaController) = c.playbackState?.state == PlaybackState.STATE_PLAYING
         val pick = list.firstOrNull { playing(it) && it.packageName == preferred }
             ?: list.firstOrNull { playing(it) }
             ?: list.firstOrNull { it.packageName == preferred }
             ?: list.firstOrNull()
-        if (pick?.sessionToken != ctrl?.sessionToken) {
-            ctrl?.unregisterCallback(cb)
-            ctrl = pick
-            pick?.registerCallback(cb, main)
+        if (pick != null) {
+            setCtrl(pick)
+        } else if (preferred.isNotBlank()) {
+            connectBrowser(preferred)
+        } else {
+            setCtrl(null)
         }
         publish()
+    }
+
+    /** Connects to the music app's own player service. Needs no permission. */
+    private fun connectBrowser(pkg: String) {
+        if (browserPkg == pkg && browser != null) return
+        browser?.let { try { it.disconnect() } catch (e: Exception) { } }
+        browser = null
+        browserPkg = pkg
+        val svc = try {
+            ctx.packageManager.queryIntentServices(Intent("android.media.browse.MediaBrowserService").setPackage(pkg), 0)
+                .firstOrNull()?.serviceInfo
+        } catch (e: Exception) {
+            null
+        } ?: return
+        val b = MediaBrowser(ctx, ComponentName(svc.packageName, svc.name), object : MediaBrowser.ConnectionCallback() {
+            override fun onConnected() {
+                val token = browser?.sessionToken ?: return
+                setCtrl(MediaController(ctx, token))
+            }
+            override fun onConnectionSuspended() = setCtrl(null)
+            override fun onConnectionFailed() {
+                browser = null
+            }
+        }, null)
+        browser = b
+        try { b.connect() } catch (e: Exception) { browser = null }
     }
 
     private fun publish() {
         val c = ctrl
         val md = c?.metadata
         state.value = MediaState(
-            access = hasAccess(),
+            access = hasAccess() || c != null,
             title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
             artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
                 ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
@@ -115,6 +168,7 @@ class MediaHub(private val ctx: Context) {
         } else {
             c.transportControls.play()
         }
+        main.postDelayed({ publish() }, 400)
     }
 
     fun next() {
@@ -127,7 +181,7 @@ class MediaHub(private val ctx: Context) {
         if (c != null) c.transportControls.skipToPrevious() else key(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
     }
 
-    /** Works even without access: sends the button press to the last music app used. */
+    /** Last resort: sends the button press to whichever app played last. */
     private fun key(code: Int) {
         val am = ctx.getSystemService(AudioManager::class.java)!!
         am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
