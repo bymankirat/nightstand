@@ -150,7 +150,7 @@ fun DynamicLandscape(sky: Sky?, now: LocalTime, sunrise: LocalTime?, sunset: Loc
     val dayTop = c(0xFF2766D3); val dayMid = c(0xFF5FA6EE); val dayLow = c(0xFFCBE4F7)
     val twiTop = c(0xFF26306A); val twiMid = c(0xFF8A5AA6); val twiLow = c(0xFFFF9466)
     fun mix(n: Color, d: Color, t: Color): Color = lerp(lerp(n, d, dayK), t, twiK * 0.85f)
-    val grey = cloudy * 0.6f
+    val grey = cloudy * 0.6f * (0.35f + 0.65f * dayK) // keep the night blue even when cloudy
     fun dim(col: Color): Color = lerp(col, lerp(c(0xFF55606E), c(0xFF151A24), 1f - dayK), grey)
     val top = dim(mix(nightTop, dayTop, twiTop))
     val mid = dim(mix(nightMid, dayMid, twiMid))
@@ -227,7 +227,7 @@ fun DynamicLandscape(sky: Sky?, now: LocalTime, sunrise: LocalTime?, sunset: Loc
                 // hills, far to near, with mist between them
                 ridges.forEachIndexed { k, p ->
                     val depth = 0.38f + k * 0.17f
-                    val col = lerp(lerp(low, c(0xFF2B3A55), 0.35f), lerp(c(0xFF0B1020), Color.Black, dark * 0.6f), depth)
+                    val col = lerp(lerp(low, c(0xFF2B3A6E), 0.35f), lerp(c(0xFF0D1430), c(0xFF05070F), dark * 0.6f), depth)
                     drawPath(p, col)
                     val mistY = h * (0.56f + k * 0.11f)
                     drawRect(
